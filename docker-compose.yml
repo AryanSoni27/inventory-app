@@ -2,23 +2,24 @@ version: '3.8'
 
 services:
   # ========================
-  # MySQL Database
+  # PostgreSQL Database
   # ========================
-  mysql:
-    image: mysql:8.0
+  postgres:
+    image: postgres:17
     container_name: inventory-db
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-inventory}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-inventory}
     ports:
-      - "3307:3306"
+      - "5433:5432"
     volumes:
-      - mysql_data:/var/lib/mysql
+      - postgres_data:/var/lib/postgresql/data
     networks:
       - inventory-network
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -33,14 +34,14 @@ services:
     container_name: inventory-backend
     restart: unless-stopped
     depends_on:
-      mysql:
+      postgres:
         condition: service_healthy
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-inventory}
-      SPRING_DATASOURCE_USERNAME: root
-      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-inventory}
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
-      APP_JWT_SECRET: ${JWT_SECRET:-MySuperSecretKeyForInventoryApp2024XYZ}
+      JWT_SECRET: ${JWT_SECRET:-MySuperSecretKeyForInventoryApp2024XYZ}
       APP_JWT_EXPIRATION: ${JWT_EXPIRATION:-86400000}
     ports:
       - "8080:8080"
@@ -66,7 +67,7 @@ services:
       - inventory-network
 
 volumes:
-  mysql_data:
+  postgres_data:
     driver: local
 
 networks:

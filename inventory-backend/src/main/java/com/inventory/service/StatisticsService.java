@@ -104,30 +104,27 @@ public class StatisticsService {
         LocalDateTime end = endDate.atTime(LocalTime.MAX);
         User user = getUserIfNotAdmin(username, isAdmin);
 
+        // PostgreSQL to_char patterns (fixed values, never user input)
         String dateFormat;
         switch (groupBy.toLowerCase()) {
             case "daily":
-                dateFormat = "%Y-%m-%d";
+                dateFormat = "YYYY-MM-DD";
                 break;
             case "weekly":
-                dateFormat = "%Y-%v"; // Year and Week
+                dateFormat = "IYYY-IW"; // ISO year and ISO week, e.g. 2026-07
                 break;
             case "monthly":
-                dateFormat = "%Y-%m";
+                dateFormat = "YYYY-MM";
                 break;
             case "quarterly":
-                dateFormat = "Q"; // Handled differently in MySQL usually, we'll use CONCAT(YEAR, '-Q', QUARTER)
+                dateFormat = "YYYY-\"Q\"Q"; // e.g. 2026-Q1
                 break;
             default:
-                dateFormat = "%Y-%m";
+                dateFormat = "YYYY-MM";
         }
 
         StringBuilder nativeQueryStr = new StringBuilder();
-        if (groupBy.equalsIgnoreCase("quarterly")) {
-            nativeQueryStr.append("SELECT CONCAT(YEAR(t.created_at), '-Q', QUARTER(t.created_at)) AS period, ");
-        } else {
-            nativeQueryStr.append("SELECT DATE_FORMAT(t.created_at, '").append(dateFormat).append("') AS period, ");
-        }
+        nativeQueryStr.append("SELECT to_char(t.created_at, '").append(dateFormat).append("') AS period, ");
 
         nativeQueryStr.append("SUM(CASE WHEN t.transaction_type = 'REMOVE' THEN t.quantity ELSE 0 END) AS sold, ")
                 .append("SUM(CASE WHEN t.transaction_type = 'ADD' THEN t.quantity ELSE 0 END) AS restocked ")
@@ -146,11 +143,7 @@ public class StatisticsService {
             nativeQueryStr.append("AND t.transaction_type = :type ");
         }
 
-        if (groupBy.equalsIgnoreCase("quarterly")) {
-            nativeQueryStr.append("GROUP BY period ORDER BY period ASC");
-        } else {
-            nativeQueryStr.append("GROUP BY DATE_FORMAT(t.created_at, '").append(dateFormat).append("') ORDER BY period ASC");
-        }
+        nativeQueryStr.append("GROUP BY 1 ORDER BY 1 ASC");
 
         Query query = entityManager.createNativeQuery(nativeQueryStr.toString());
         query.setParameter("start", start);

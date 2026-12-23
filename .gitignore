@@ -30,3 +30,8 @@ docker-compose.override.yml
 # Logs
 # ========================
 *.log
+
+# Database exports (contain user data)
+aiven-backup.sql
+*.dump.sql
+aiven-backup.jsonl
